@@ -162,18 +162,41 @@ def cmd_tts(args, preset, cfg):
         for i, (t, g) in enumerate(segs):
             print(f"  seg {i:02d} ({len(t):4d} ch, gap {g:.2f}s): {t[:70]}")
         return
+    import hashlib
     for i, (text, gap) in enumerate(segs):
         body = {"text": text, "model_id": model, "voice_settings": v.get("voice_settings", {})}
         if v.get("language_code"):
             body["language_code"] = v["language_code"]
         if args.seed is not None:
             body["seed"] = args.seed
-        st, data, hdr = post_json(url, key, body)
-        cost = int(hdr.get("character-cost") or 0)
-        credits += cost
-        js = json.loads(data.decode("utf-8"))
-        mp3 = base64.b64decode(js["audio_base64"])
-        (parts / f"s_{i:02d}.mp3").write_bytes(mp3)
+        # cache each segment (audio + alignment) keyed by a hash of the request: changing only gaps/lead/order
+        # re-assembles the narration from cached parts without spending credits.
+        h = hashlib.sha256(json.dumps({"body": body, "voice": vid, "fmt": fmt}, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+        part_mp3 = parts / f"s_{i:02d}.mp3"
+        part_js = parts / f"s_{i:02d}.json"
+        cached = None
+        if part_js.exists() and part_mp3.exists():
+            try:
+                cj = json.loads(part_js.read_text(encoding="utf-8"))
+                if cj.get("hash") == h:
+                    cached = cj
+            except Exception:
+                cached = None
+        if cached is not None:
+            mp3 = part_mp3.read_bytes()
+            al = cached.get("alignment")
+            cost = 0
+            tag = "cached"
+        else:
+            st, data, hdr = post_json(url, key, body)
+            cost = int(hdr.get("character-cost") or 0)
+            credits += cost
+            js = json.loads(data.decode("utf-8"))
+            mp3 = base64.b64decode(js["audio_base64"])
+            part_mp3.write_bytes(mp3)
+            al = js.get("alignment") or js.get("normalized_alignment")
+            part_js.write_text(json.dumps({"hash": h, "text": text, "alignment": al}, ensure_ascii=False), encoding="utf-8")
+            tag = "api"
         raw = decode_audio(mp3)
         thr = 10 ** (-50 / 20)
         nz = np.flatnonzero(np.abs(raw) > thr)
@@ -186,7 +209,6 @@ def cmd_tts(args, preset, cfg):
             trim[-f:] *= np.linspace(1, 0, f)
         shift = a0 / SR
         dur = len(trim) / SR
-        al = js.get("alignment") or js.get("normalized_alignment")
         wds = words_from_alignment(al, text, len(raw) / SR)
         seg_start = cur
         for wd in wds:
@@ -199,8 +221,8 @@ def cmd_tts(args, preset, cfg):
         seg_meta.append({"i": i, "text": text, "a": round(seg_start, 3), "b": round(seg_end, 3)})
         chunks.append(np.zeros(int(gap * SR)))
         cur += gap
-        print(f"seg {i:02d} {seg_start:6.2f} -> {seg_end:6.2f}  cost={cost:4d}  words={len(wds):3d}  {text[:56]}")
-        if i + 1 < len(segs):
+        print(f"seg {i:02d} {seg_start:6.2f} -> {seg_end:6.2f}  cost={cost:4d}  words={len(wds):3d} [{tag}]  {text[:56]}")
+        if cached is None and i + 1 < len(segs):
             time.sleep(args.pause)
     full = np.concatenate(chunks)
     if not args.no_polish:
