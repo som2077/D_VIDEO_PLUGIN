@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Remotion build output and rendered media
+out/
+dist/
+build/
+*.mp4
+*.mov
+*.webm
+
+# Local voice/reference assets
+voice_samples_hi/
+
+# Environment and local configuration
+.env
+.env.*
+!.env.example
+
+# Logs and temporary files
+*.log
+*.tmp
+*.temp
+__pycache__/
+*.py[cod]
+.cache/
+.vite/
+
+# TypeScript build metadata
+*.tsbuildinfo
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

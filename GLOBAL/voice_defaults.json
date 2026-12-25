@@ -1,0 +1,32 @@
+{
+  "_comment": "User-approved default voices for YouTube Factory videos. Set by user on 2026-12-25. Do not change without explicit user approval.",
+  "default": "hi",
+  "voices": {
+    "hi": {
+      "provider": "elevenlabs",
+      "sample_number": 11,
+      "name": "Brian",
+      "voice_id": "nPczCjzI2devNBz1zQrb",
+      "model_id": "eleven_turbo_v2_5",
+      "language_code": "hi",
+      "output_format": "mp3_44100_128",
+      "voice_settings": {
+        "stability": 0.5,
+        "similarity_boost": 0.75,
+        "style": 0.0,
+        "use_speaker_boost": true
+      },
+      "approved_by_user": true,
+      "approved_on": "2026-12-25",
+      "sample_file": "voice_samples_hi/male/11_brian_turbo_v2_5_native_hindi.mp3",
+      "notes": "User picked sample #11 (Brian, eleven_turbo_v2_5, native Hindi, language_code=hi) as the final voice for every new video. Turbo v2.5 billed 60 characters for 119 characters of text (half of multilingual v2)."
+    }
+  },
+  "sfx": {
+    "provider": "elevenlabs",
+    "endpoint": "https://api.elevenlabs.io/v1/sound-generation",
+    "model_id": "eleven_text_to_sound_v2",
+    "output_format": "mp3_44100_128",
+    "prompt_influence": 0.5
+  }
+}
